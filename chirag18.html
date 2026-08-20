@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Nature Runner</title>
+
+<style>
+html,body{
+    margin:0;
+    padding:0;
+    width:100%;
+    height:100%;
+    overflow:hidden;
+    font-family:Arial,sans-serif;
+    background:#87ceeb;
+}
+
+canvas{
+    position:absolute;
+    left:0;
+    top:0;
+    display:block;
+}
+
+#start{
+    position:fixed;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+    padding:18px 35px;
+    font-size:22px;
+    font-weight:bold;
+    border:0;
+    border-radius:12px;
+    background:#2e7d32;
+    color:white;
+    z-index:10;
+}
+
+#score{
+    position:fixed;
+    top:15px;
+    left:15px;
+    color:white;
+    font-size:22px;
+    font-weight:bold;
+    text-shadow:2px 2px 3px #000;
+    z-index:5;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="score">Score: 0 | Coins: 0</div>
+
+<button id="start">START GAME</button>
+
+<script>
+
+var canvas=document.getElementById("game");
+var ctx=canvas.getContext("2d");
+
+var W=0;
+var H=0;
+var ground=0;
+
+var running=false;
+var score=0;
+var speed=6;
+var coinCount=0;
+
+var player={
+    x:100,
+    y:0,
+    w:35,
+    h:60,
+    vy:0,
+    jumping:false
+};
+
+var obstacles=[];
+var trees=[];
+
+/* COIN */
+var coin={
+    x:900,
+    y:200,
+    r:12,
+    active:true
+};
+
+
+/* SIZE */
+
+function resize(){
+
+    W=window.innerWidth;
+    H=window.innerHeight;
+
+    canvas.width=W;
+    canvas.height=H;
+
+    ground=H-100;
+
+    if(!running){
+        player.y=ground-player.h;
+    }
+}
+
+resize();
+
+window.addEventListener("resize",resize);
+
+
+/* START BUTTON */
+
+var startButton=document.getElementById("start");
+
+startButton.addEventListener("click",function(){
+
+    startGame();
+
+});
+
+
+/* JUMP */
+
+function jump(){
+
+    if(running==false){
+        return;
+    }
+
+    if(player.jumping==false){
+
+        player.vy=-14;
+        player.jumping=true;
+
+    }
+}
+
+
+/* MOBILE */
+
+document.addEventListener("touchstart",function(e){
+
+    if(e.target==startButton){
+        return;
+    }
+
+    jump();
+
+},{passive:true});
+
+
+/* COMPUTER */
+
+document.addEventListener("keydown",function(e){
+
+    if(e.code=="Space"){
+
+        e.preventDefault();
+
+        jump();
+    }
+});
+
+
+/* START GAME */
+
+function startGame(){
+
+    running=true;
+
+    score=0;
+    speed=6;
+    coinCount=0;
+
+    obstacles=[];
+    trees=[];
+
+    player.x=100;
+    player.y=ground-player.h;
+    player.vy=0;
+    player.jumping=false;
+
+    /* RESET COIN */
+
+    coin.x=W+350;
+    coin.y=ground-110;
+    coin.active=true;
+
+    startButton.style.display="none";
+
+    for(var i=0;i<8;i++){
+
+        trees.push({
+            x:i*220+100,
+            h:80+Math.random()*70
+        });
+
+    }
+
+    requestAnimationFrame(gameLoop);
+}
+
+
+/* SKY */
+
+function drawSky(){
+
+    var g=ctx.createLinearGradient(0,0,0,H);
+
+    g.addColorStop(0,"#5bbcff");
+    g.addColorStop(1,"#d8f5ff");
+
+    ctx.fillStyle=g;
+
+    ctx.fillRect(0,0,W,H);
+}
+
+
+/* SUN */
+
+function drawSun(){
+
+    ctx.fillStyle="#ffd54f";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        W-80,
+        80,
+        40,
+        0,
+        Math.PI*2
+    );
+
+    ctx.fill();
+}
+
+
+/* TREES */
+
+function drawTrees(){
+
+    for(var i=0;i<trees.length;i++){
+
+        var t=trees[i];
+
+        t.x-=speed*0.35;
+
+        if(t.x<-80){
+
+            t.x=W+Math.random()*200;
+            t.h=80+Math.random()*70;
+
+        }
+
+        ctx.fillStyle="#6d4c41";
+
+        ctx.fillRect(
+            t.x,
+            ground-t.h,
+            25,
+            t.h
+        );
+
+        ctx.fillStyle="#2e7d32";
+
+        ctx.beginPath();
+
+        ctx.arc(
+            t.x+10,
+            ground-t.h,
+            35,
+            0,
+            Math.PI*2
+        );
+
+        ctx.fill();
+
+        ctx.beginPath();
+
+        ctx.arc(
+            t.x-15,
+            ground-t.h+25,
+            30,
+            0,
+            Math.PI*2
+        );
+
+        ctx.fill();
+
+        ctx.beginPath();
+
+        ctx.arc(
+            t.x+35,
+            ground-t.h+25,
+            30,
+            0,
+            Math.PI*2
+        );
+
+        ctx.fill();
+    }
+}
+
+
+/* GROUND */
+
+function drawGround(){
+
+    ctx.fillStyle="#4caf50";
+
+    ctx.fillRect(
+        0,
+        ground,
+        W,
+        H-ground
+    );
+
+    ctx.fillStyle="#795548";
+
+    ctx.fillRect(
+        0,
+        ground+25,
+        W,
+        H-ground-25
+    );
+
+    ctx.strokeStyle="#388e3c";
+
+    ctx.lineWidth=3;
+
+    for(var x=0;x<W;x+=35){
+
+        ctx.beginPath();
+
+        ctx.moveTo(x,ground);
+
+        ctx.lineTo(x+10,ground-10);
+
+        ctx.stroke();
+    }
+}
+
+
+/* PLAYER */
+
+function drawPlayer(){
+
+    var x=player.x;
+    var y=player.y;
+
+    /* HEAD */
+
+    ctx.fillStyle="#f2c49b";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        x+17,
+        y+12,
+        12,
+        0,
+        Math.PI*2
+    );
+
+    ctx.fill();
+
+
+    /* HAIR */
+
+    ctx.fillStyle="#202020";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        x+17,
+        y+8,
+        12,
+        Math.PI,
+        Math.PI*2
+    );
+
+    ctx.fill();
+
+
+    /* BODY */
+
+    ctx.fillStyle="#1976d2";
+
+    ctx.fillRect(
+        x+5,
+        y+24,
+        24,
+        25
+    );
+
+
+    /* ARMS */
+
+    ctx.strokeStyle="#f2c49b";
+
+    ctx.lineWidth=6;
+
+    ctx.beginPath();
+
+    ctx.moveTo(x+7,y+28);
+    ctx.lineTo(x-5,y+42);
+
+    ctx.stroke();
+
+    ctx.beginPath();
+
+    ctx.moveTo(x+28,y+28);
+    ctx.lineTo(x+40,y+40);
+
+    ctx.stroke();
+
+
+    /* LEGS */
+
+    ctx.strokeStyle="#263238";
+
+    ctx.lineWidth=7;
+
+    ctx.beginPath();
+
+    ctx.moveTo(x+11,y+48);
+    ctx.lineTo(x+5,y+60);
+
+    ctx.stroke();
+
+    ctx.beginPath();
+
+    ctx.moveTo(x+23,y+48);
+    ctx.lineTo(x+30,y+60);
+
+    ctx.stroke();
+}
+
+
+/* COIN */
+
+function drawCoin(){
+
+    if(!coin.active){
+        return;
+    }
+
+    coin.x-=speed;
+
+    /* GOLD CIRCLE */
+
+    ctx.fillStyle="#FFD700";
+
+    ctx.beginPath();
+
+    ctx.arc(
+        coin.x,
+        coin.y,
+        coin.r,
+        0,
+        Math.PI*2
+    );
+
+    ctx.fill();
+
+    /* BORDER */
+
+    ctx.strokeStyle="#F57F17";
+
+    ctx.lineWidth=3;
+
+    ctx.stroke();
+
+    /* INNER CIRCLE */
+
+    ctx.strokeStyle="#FFF176";
+
+    ctx.lineWidth=2;
+
+    ctx.beginPath();
+
+    ctx.arc(
+        coin.x,
+        coin.y,
+        6,
+        0,
+        Math.PI*2
+    );
+
+    ctx.stroke();
+
+
+    /* COLLECT */
+
+    if(
+        player.x < coin.x+coin.r &&
+        player.x+player.w > coin.x-coin.r &&
+        player.y < coin.y+coin.r &&
+        player.y+player.h > coin.y-coin.r
+    ){
+
+        coinCount++;
+
+        coin.active=false;
+    }
+
+
+    /* RESPAWN */
+
+    if(coin.x < -30){
+
+        coin.x=W+350;
+
+        coin.y=ground-80-Math.random()*100;
+
+        coin.active=true;
+    }
+}
+
+
+/* OBSTACLES */
+
+function createObstacle(){
+
+    var last=obstacles[obstacles.length-1];
+
+    if(!last || last.x<W-250){
+
+        obstacles.push({
+
+            x:W+30,
+
+            y:ground-35,
+
+            w:35,
+
+            h:35
+
+        });
+    }
+}
+
+
+function drawObstacles(){
+
+    for(var i=0;i<obstacles.length;i++){
+
+        var o=obstacles[i];
+
+        o.x-=speed;
+
+        ctx.fillStyle="#5d4037";
+
+        ctx.fillRect(
+            o.x,
+            o.y,
+            o.w,
+            o.h
+        );
+
+        ctx.fillStyle="#388e3c";
+
+        ctx.beginPath();
+
+        ctx.arc(
+            o.x+17,
+            o.y,
+            18,
+            0,
+            Math.PI*2
+        );
+
+        ctx.fill();
+    }
+
+    obstacles=obstacles.filter(function(o){
+
+        return o.x>-100;
+
+    });
+}
+
+
+/* COLLISION */
+
+function collision(o){
+
+    return(
+        player.x<o.x+o.w &&
+        player.x+player.w>o.x &&
+        player.y<o.y+o.h &&
+        player.y+player.h>o.y
+    );
+}
+
+
+/* UPDATE */
+
+function update(){
+
+    player.vy+=0.7;
+
+    player.y+=player.vy;
+
+    if(player.y>=ground-player.h){
+
+        player.y=ground-player.h;
+
+        player.vy=0;
+
+        player.jumping=false;
+    }
+
+    createObstacle();
+
+    for(var i=0;i<obstacles.length;i++){
+
+        if(collision(obstacles[i])){
+
+            gameOver();
+
+            return;
+        }
+    }
+
+    score++;
+
+    document.getElementById("score").innerHTML=
+        "Score: "+
+        Math.floor(score/10)+
+        " | Coins: "+
+        coinCount;
+
+    if(score%500==0){
+
+        speed+=0.3;
+    }
+}
+
+
+/* GAME OVER */
+
+function gameOver(){
+
+    running=false;
+
+    startButton.style.display="block";
+
+    startButton.innerHTML="RESTART";
+
+    alert(
+        "Game Over! Score: "+
+        Math.floor(score/10)+
+        " | Coins: "+
+        coinCount
+    );
+}
+
+
+/* GAME LOOP */
+
+function gameLoop(){
+
+    if(running==false){
+        return;
+    }
+
+    drawSky();
+
+    drawSun();
+
+    drawTrees();
+
+    drawGround();
+
+    drawCoin();
+
+    drawObstacles();
+
+    update();
+
+    drawPlayer();
+
+    if(running){
+
+        requestAnimationFrame(gameLoop);
+
+    }
+}
+
+</script>
+
+</body>
+</html>
